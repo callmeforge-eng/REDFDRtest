@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Flight Dispatch Report Logger</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --alert: #f87171;
+      --paper: #ffffff;
+      --ink: #111827;
+      --line: #8b8f98;
+      --shade: #e5e7eb;
+      --shade-dark: #b8bcc5;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #020617 0%, #0f172a 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app { max-width: 980px; margin: 0 auto; padding: 16px 12px 32px; }
+
+    h1 { font-size: 1.45rem; margin: 0 0 6px; }
+    .subtitle { margin: 0 0 14px; color: var(--muted); font-size: 0.93rem; line-height: 1.35; }
+
+    .toolbar {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 14px;
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+
+    .countdown-box { background:#020617; border:1px solid #334155; border-radius:16px; padding:12px; }
+    .countdown-box.warning { border-color:#f59e0b; box-shadow: inset 0 0 0 1px rgba(245,158,11,.25); }
+    .countdown-title { font-size:.78rem; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:.04em; }
+    .countdown-grid { display:grid; grid-template-columns:1fr 110px; gap:10px; margin-bottom:10px; }
+    .countdown-grid input { width:100%; padding:12px; border-radius:12px; border:1px solid #334155; background:#0b1220; color:var(--text); font:inherit; }
+    .countdown-main,.countdown-strong { font-size:1.05rem; font-weight:800; margin:4px 0; }
+    .countdown-sub { font-size:.9rem; color:#cbd5e1; margin-top:2px; }
+    .countdown-alert { color:var(--alert); }
+
+    .toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button { border:none; border-radius:14px; padding:11px 13px; font-size:.92rem; font-weight:700; cursor:pointer; }
+    .small-btn { padding:8px 10px; min-width:40px; font-size:.88rem; }
+    .stamp-btn { background:var(--accent); color:#082f49; width:100%; min-height:42px; text-align:left; line-height:1.15; }
+    .stamp-btn:disabled,.small-btn:disabled { background:#334155; color:#cbd5e1; cursor:not-allowed; }
+    .plus-btn { background:var(--accent-2); color:#052e16; }
+    .minus-btn { background:var(--warn); color:#431407; }
+    .reset-btn,.clear-all-btn { background:var(--danger); color:white; }
+    .copy-btn,.pdf-btn { background:#e5e7eb; color:#111827; }
+
+    .paper {
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 18px 45px rgba(0,0,0,.35);
+    }
+
+    .paper-header { display:grid; grid-template-columns: 1fr 1.2fr; gap:8px; align-items:end; margin-bottom:8px; }
+    .logo { font-weight:900; letter-spacing:.08em; color:#c0262d; font-size:1.3rem; }
+    .logo small { color:#111827; letter-spacing:0; font-size:.75rem; }
+    .report-title { text-align:right; font-size:1.45rem; font-weight:500; }
+
+    .report-grid { display:grid; grid-template-columns:1fr; gap:8px; }
+    @media (min-width: 780px) { .report-grid { grid-template-columns:1.12fr .88fr; } }
+
+    .section { border:1px solid var(--line); margin-bottom:8px; }
+    .section-title { background:var(--shade-dark); color:#111827; font-weight:700; font-size:.82rem; padding:5px 7px; border-bottom:1px solid var(--line); }
+
+    .form-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+    .form-table th,.form-table td { border:1px solid var(--line); padding:4px 5px; vertical-align:middle; font-size:.78rem; min-height:28px; }
+    .form-table th { background:var(--shade); text-align:left; font-weight:700; cursor:pointer; user-select:none; position:relative; }
+    .row-toggle-btn { float:right; margin-left:4px; border:1px solid var(--line); border-radius:6px; padding:0 4px; min-width:20px; height:20px; line-height:18px; background:#f3f4f6; color:#111827; font-size:.72rem; font-weight:800; cursor:pointer; }
+    tr.row-collapsed td, tr.row-collapsed th:not(:first-child) { display:none; }
+    tr.row-collapsed th:first-child { opacity:.75; }
+    tr.row-collapsed th:first-child::after { content:' hidden'; font-weight:400; color:#6b7280; font-size:.7rem; }
+    .form-table td { background:#fff; }
+    .form-table .label { background:var(--shade); font-weight:700; width:33%; }
+    .form-table td.cell-disabled { background:#d1d5db !important; color:#6b7280; }
+    .form-table td.cell-disabled input,
+    .form-table td.cell-disabled textarea { color:#6b7280; }
+    .manual-btn { background:#dbeafe; color:#1e3a8a; }
+
+    input.report-input, textarea.report-input {
+      width:100%; border:0; background:transparent; color:var(--ink); font:inherit; font-weight:700; padding:4px 2px; min-height:24px;
+    }
+    textarea.report-input { min-height:90px; resize:vertical; }
+    input.report-input:focus, textarea.report-input:focus { outline:2px solid #38bdf8; background:#eff6ff; }
+    input.report-input[readonly] { color:#111827; font-weight:700; cursor:default; }
+
+    .timing-cell { display:grid; gap:4px; }
+    .timing-readout { font-weight:800; min-height:20px; font-size:.95rem; color:#1e3a8a; cursor:pointer; padding:2px 0; border-radius:4px; }
+    .timing-readout:hover { background:#eff6ff; }
+    .manual-time-input { position:absolute; opacity:0; pointer-events:none; width:1px; height:1px; }
+    .form-table th { background:var(--shade); }
+    .timing-controls { display:flex; gap:5px; flex-wrap:wrap; }
+    .timing-controls .small-btn { border-radius:9px; padding:7px 8px; min-width:36px; }
+    .timing-controls .stamp-btn { border-radius:9px; padding:8px 9px; min-height:36px; }
+
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .three-col { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .check-row { display:grid; grid-template-columns:1fr 52px; align-items:center; gap:8px; border-bottom:1px solid var(--line); padding:7px; font-size:.8rem; }
+    .check-row:last-child { border-bottom:0; }
+    .initial-box { border-left:1px solid var(--line); min-height:22px; }
+
+    .notes-area { border:1px solid var(--line); margin-top:8px; }
+    .notes-area textarea { min-height:120px; }
+
+    .footer-note { color: var(--muted); font-size: .82rem; line-height: 1.35; margin:12px 2px 0; }
+    .plain-export { margin-top:14px; background:rgba(17,24,39,.95); border:1px solid var(--border); border-radius:18px; padding:12px; }
+    .plain-export textarea { width:100%; min-height:130px; border-radius:14px; border:1px solid var(--border); background:#020617; color:var(--text); padding:12px; font:inherit; }
+    .date-cell { display:grid; grid-template-columns:1fr auto; gap:5px; align-items:center; }
+    .date-today-btn { border-radius:8px; padding:6px 8px; background:#e5e7eb; color:#111827; }
+    .hidden-date-picker { position:absolute; opacity:0; pointer-events:none; width:1px; height:1px; }
+
+    @page { size: A4 portrait; margin: 8mm; }
+    @media print {
+      body { background:white; color:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .form-table th { background:#e5e7eb !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .section-title { background:#b8bcc5 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .row-toggle-btn { display:none !important; }
+      tr.row-collapsed td, tr.row-collapsed th { display:table-cell !important; }
+      tr.row-collapsed th:first-child::after { content:'' !important; }
+      tr.row-collapsed th:first-child { opacity:1 !important; }
+      .app { max-width:none; padding:0; }
+      .toolbar,.subtitle,h1,.plain-export,.timing-controls,.footer-note { display:none !important; }
+      .paper { box-shadow:none; border-radius:0; padding:0; }
+      .report-grid { grid-template-columns:1.12fr .88fr; gap:6px; }
+      .section { margin-bottom:5px; break-inside:avoid; }
+      .form-table th,.form-table td { font-size:8.5pt; padding:2.5px 4px; }
+      .section-title { font-size:9pt; padding:3px 5px; }
+      .paper-header { margin-bottom:5px; }
+      .logo { font-size:15pt; }
+      .report-title { font-size:16pt; }
+      html, body { width:210mm; min-height:297mm; overflow:hidden; }
+      .paper { width:200mm; min-height:287mm; zoom:1; padding:0; }
+      .report-grid { grid-template-columns:1.12fr .88fr; gap:4px; }
+      .form-table th,.form-table td { font-size:6.6pt; padding:1.2px 2px; min-height:0; }
+      .section-title { font-size:7pt; padding:1.5px 3px; }
+      .section { margin-bottom:2.5px; }
+      input.report-input, textarea.report-input { font-size:6.6pt; min-height:12px; }
+      .timing-readout { font-size:6.8pt; min-height:12px; }
+      .paper-header { margin-bottom:3px; }
+      .logo { font-size:13pt; }
+      .report-title { font-size:14pt; }
+      .print-blank-cell { background:#eeeeee !important; }
+      .print-blank-cell input, .print-blank-cell textarea { background:transparent !important; }
+      .date-today-btn, .hidden-date-picker { display:none !important; }
+      input.report-input, textarea.report-input { padding:0; }
+      .timing-readout { color:#000; }
+      .notes-area textarea { min-height:38px; }
+      .manual-time-input { display:none !important; }
+      .check-row { padding:1.5px 3px; font-size:6.4pt; }
+      .form-table td { text-align:center !important; }
+      .form-table td input.report-input, .form-table td textarea.report-input, .timing-readout { text-align:center !important; font-weight:700 !important; }
+      .form-table td input.report-input::placeholder, .form-table td textarea.report-input::placeholder { color:transparent !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Flight Dispatch Report Logger</h1>
+    <p class="subtitle">Tap timing buttons to stamp the current time. Use ±1 to adjust. Non-timing report items are normal text boxes. Export PDF opens the browser print dialogue with an A4 report layout.</p>
+
+    <div class="toolbar">
+      <div class="countdown-box" id="countdownBox">
+        <div class="countdown-title">Departure Countdown</div>
+        <div class="countdown-grid">
+          <input id="stdInput" type="time" aria-label="STD time" />
+          <input id="mgtInput" type="number" min="0" step="1" placeholder="MGT" aria-label="Minimum ground time in minutes" />
+        </div>
+        <div class="countdown-main" id="targetLine">Enter STD and MGT</div>
+        <div class="countdown-strong" id="countdownLine">No countdown set</div>
+        <div class="countdown-sub" id="raLine">RA delay: —</div>
+        <div class="countdown-sub" id="postStdLine">Post-STD/ETD delay: —</div>
+      </div>
+      <div class="toolbar-actions">
+        <label style="display:flex;align-items:center;gap:8px;background:#020617;border:1px solid #334155;border-radius:14px;padding:10px 12px;color:#f8fafc;">
+          <span style="font-size:.92rem;font-weight:700;">Zulu</span>
+          <input id="timeModeToggle" type="checkbox" style="width:18px;height:18px;" />
+        </label>
+        <button class="clear-all-btn" id="clearAllBtn" type="button">Reset All</button>
+        <button class="copy-btn" id="copySummaryBtn" type="button">Copy Summary</button>
+        <button class="pdf-btn" id="pdfBtn" type="button">Export PDF</button>
+      </div>
+    </div>
+
+    <div class="paper" id="reportPaper">
+      <div class="paper-header">
+        <div class="logo">RED <small>HANDLING UK</small></div>
+        <div class="report-title">Flight Dispatch Report</div>
+      </div>
+
+      <div class="report-grid">
+        <div>
+          <div class="section">
+            <table class="form-table">
+              <tr><th>Turn Lead</th><td colspan="3"><input class="report-input" data-field="turnLead"></td></tr>
+              <tr><th>Aircraft Reg</th><td><input class="report-input" data-field="aircraftReg"></td><th>Aircraft Type</th><td><input class="report-input" data-field="aircraftType"></td></tr>
+              <tr><th>Stand / Gate</th><td><input class="report-input" data-field="standGate"></td><th>Cabin Config</th><td><input class="report-input" data-field="cabinConfig"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Aircraft Arrival</div>
+            <table class="form-table">
+              <tr><th>Flt No.</th><td><input class="report-input" data-field="arrFltNo"></td><th>Origin</th><td><input class="report-input" data-field="origin"></td></tr>
+              <tr><th>STA</th><td><div data-time="STA"></div></td><th>ALDT / ATA</th><td><div data-time="ALDT / ATA"></div></td></tr>
+              <tr><th>TOB</th><td><input class="report-input" data-field="tob"></td><th>ETD</th><td><input class="report-input calculated-input" data-field="etdCalc" readonly></td></tr>
+              <tr><th>Total Bags</th><td><input class="report-input" data-field="totalBags"></td><th>Cargo/Mail (KG)</th><td><input class="report-input" data-field="cargoMailKg"></td></tr>
+              <tr><th>AIBT</th><td colspan="3"><div data-time="AIBT"></div></td></tr>
+              <tr><th>First Pax Off</th><td><div data-time="First Pax Off"></div></td><th>Last Pax Off</th><td><div data-time="Last Pax Off"></div></td></tr>
+              <tr><th>First Bag</th><td><div data-time="First Bag"></div></td><th>Last Bag</th><td><div data-time="Last Bag"></div></td></tr>
+              <tr><th>First Cargo Off</th><td><div data-time="First Cargo Off"></div></td><th>Last Cargo Off</th><td><div data-time="Last Cargo Off"></div></td></tr>
+              <tr><th>First Bag Tipped</th><td><div data-time="First Bag Tipped"></div></td><th>Last Bag Tipped</th><td><div data-time="Last Bag Tipped"></div></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Arrival Specials</div>
+            <table class="form-table">
+              <tr><th>R</th><td><input class="report-input" data-field="arrSpR"></td><th>S</th><td><input class="report-input" data-field="arrSpS"></td><th>C</th><td><input class="report-input" data-field="arrSpC"></td></tr>
+              <tr><th>UM</th><td><input class="report-input" data-field="arrSpUm"></td><th>BLND</th><td><input class="report-input" data-field="arrSpBlnd"></td><th>DEAF</th><td><input class="report-input" data-field="arrSpDeaf"></td></tr>
+              <tr><th>SVAN</th><td><input class="report-input" data-field="arrSpWchr"></td><th>Other</th><td colspan="3"><input class="report-input" data-field="arrSpOther"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <table class="form-table">
+              <tr><th></th><th>Start</th><th>Finish</th><th>Called</th></tr>
+              <tr><th>Cleaning</th><td><div data-time="Cleaning Start"></div></td><td><div data-time="Cleaning Finish"></div></td><td><input class="report-input" data-field="cleaningCalled"></td></tr>
+              <tr><th>Catering</th><td><div data-time="Catering Start"></div></td><td><div data-time="Catering Finish"></div></td><td><input class="report-input" data-field="cateringCalled"></td></tr>
+              <tr><th>Fuelling</th><td><div data-time="Fuelling Start"></div></td><td><div data-time="Fuelling Finish"></div></td><td><input class="report-input" data-field="fuellingCalled"></td></tr>
+              <tr><th>Steps</th><td><div data-time="Steps Start"></div></td><td><div data-time="Steps Finish"></div></td><td><input class="report-input" data-field="stepsCalled"></td></tr>
+              <tr><th>Cargo/Mail</th><td><div data-time="Cargo/Mail Start"></div></td><td><div data-time="Cargo/Mail Finish"></div></td><td><input class="report-input" data-field="cargoMailCalled"></td></tr>
+              <tr><th>Loading</th><td><div data-time="Loading Start"></div></td><td><div data-time="Loading Finished"></div></td><td><input class="report-input" data-field="loadingCalled"></td></tr>
+              <tr><th>Cabin Release</th><td><div data-time="Cabin Release"></div></td><td></td><td></td></tr>
+              <tr><th>Coaching</th><td><div data-time="Coaching Start"></div></td><td><div data-time="Coaching Finish"></div></td><td><input class="report-input" data-field="coachingCalled"></td></tr>
+              <tr><th>Specials</th><td><div data-time="Specials Start"></div></td><td><div data-time="Specials Finish"></div></td><td><input class="report-input" data-field="specialsCalled"></td></tr>
+              <tr><th>Boarding</th><td><div data-time="Boarding Start"></div></td><td><div data-time="Boarding Finish"></div></td><td><input class="report-input" data-field="boardingCalled"></td></tr>
+              <tr><th>Tug Connected</th><td><div data-time="Tug Connected"></div></td><td></td><td></td></tr>
+              <tr><th>De-Icing</th><td><div data-time="De-Icing Start"></div></td><td><div data-time="De-Icing Finish"></div></td><td><input class="report-input" data-field="deicingCalled"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Arrivals</div>
+            <table class="form-table">
+              <tr><th>Cabin Crew</th><td><input class="report-input" data-field="arrCabinCrew"></td><th>Gate Team</th><td><input class="report-input" data-field="gateTeam"></td></tr>
+              <tr><th>Flight Crew</th><td><input class="report-input" data-field="arrFlightCrew"></td><th>Loading Team</th><td><input class="report-input" data-field="loadingTeam"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Turn Lead Crosschecks <span style="font-weight:400;">Note: if not applicable, write N/A.</span></div>
+            <div class="check-row"><span>LIR and UWS / manual deadload crosschecks undertaken.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Pre-loading briefing carried out with Loading Supervisor.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Cargo documents loaded.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Loadsheet crosschecks completed against LIR EDNO.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>LMCs annotated on Loadsheet where applicable.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Receive signed Loadsheet.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Receive completed and signed LIR.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Hold baggage manifest declaration completed and signed.</span><div class="initial-box"></div></div>
+            <div class="check-row"><span>Transit Bags annotated on LDM where applicable.</span><div class="initial-box"></div></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section">
+            <table class="form-table">
+              <tr><th>Date</th><td><div class="date-cell"><input class="report-input" data-field="date" id="dateDisplay" readonly><button type="button" class="small-btn date-today-btn" id="todayBtn">Today</button><input class="hidden-date-picker" id="datePicker" type="date"></div></td></tr>
+              <tr><th>Contact Details</th><td><input class="report-input" data-field="contactDetails"></td></tr>
+              <tr><th>Loading Supervisor</th><td><input class="report-input" data-field="loadingSupervisor"></td></tr>
+              <tr><th>Senior Boarding Host</th><td><input class="report-input" data-field="seniorBoardingHost"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Departure</div>
+            <table class="form-table">
+              <tr><th>Flt No.</th><td><input class="report-input" data-field="depFltNo"></td><th>Destination</th><td><input class="report-input" data-field="destination"></td></tr>
+              <tr><th>STD</th><td><input class="report-input" data-field="stdText" readonly></td><th>CTOT</th><td><div data-time="CTOT"></div></td></tr>
+              <tr><th>Door Closed</th><td><div data-time="Pax Doors Closed"></div></td><th>ASRT</th><td><div data-time="ASRT"></div></td></tr>
+              <tr><th>AOBT</th><td><div data-time="AOBT"></div></td><th>ATD</th><td><div data-time="ATD"></div></td></tr>
+              <tr><th>ATOT</th><td><div data-time="ATOT"></div></td><th></th><td></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Flight Details</div>
+            <table class="form-table">
+              <tr><th></th><th>Planned</th><th>Closure</th><th>Actual</th></tr>
+              <tr><th>Pax</th><td><input class="report-input" data-field="paxPlanned"></td><td><input class="report-input" data-field="paxClosure"></td><td><input class="report-input" data-field="paxActual"></td></tr>
+              <tr><th>Bags</th><td><input class="report-input" data-field="bagsPlanned"></td><td><input class="report-input" data-field="bagsClosure"></td><td><input class="report-input" data-field="bagsActual"></td></tr>
+              <tr><th>Cargo</th><td><input class="report-input" data-field="cargoPlanned"></td><td><input class="report-input" data-field="cargoClosure"></td><td><input class="report-input" data-field="cargoActual"></td></tr>
+              <tr><th>Mail</th><td><input class="report-input" data-field="mailPlanned"></td><td><input class="report-input" data-field="mailClosure"></td><td><input class="report-input" data-field="mailActual"></td></tr>
+              <tr><th>Rush Bags</th><td><input class="report-input" data-field="rushBagsPlanned"></td><td><input class="report-input" data-field="rushBagsClosure"></td><td><input class="report-input" data-field="rushBagsActual"></td></tr>
+              <tr><th>Crew Bags</th><td><input class="report-input" data-field="crewBagsPlanned"></td><td><input class="report-input" data-field="crewBagsClosure"></td><td><input class="report-input" data-field="crewBagsActual"></td></tr>
+              <tr><th>Co-mail</th><td><input class="report-input" data-field="comailPlanned"></td><td><input class="report-input" data-field="comailClosure"></td><td><input class="report-input" data-field="comailActual"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Specials</div>
+            <table class="form-table">
+              <tr><th>R</th><td><input class="report-input" data-field="spR"></td><th>S</th><td><input class="report-input" data-field="spS"></td><th>C</th><td><input class="report-input" data-field="spC"></td></tr>
+              <tr><th>UM</th><td><input class="report-input" data-field="spUm"></td><th>BLND</th><td><input class="report-input" data-field="spBlnd"></td><th>DEAF</th><td><input class="report-input" data-field="spDeaf"></td></tr>
+              <tr><th>SVAN</th><td><input class="report-input" data-field="spWchr"></td><th>Other</th><td colspan="3"><input class="report-input" data-field="spOther"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Fuel / Trip Info</div>
+            <table class="form-table">
+              <tr><th>Ramp</th><td><input class="report-input" data-field="fuelRamp"></td><th>Fuel Supplier</th><td><input class="report-input" data-field="fuelSupplier"></td></tr>
+              <tr><th>Trip</th><td><input class="report-input" data-field="fuelTrip"></td><th>Crew Config</th><td><input class="report-input" data-field="crewConfig"></td></tr>
+              <tr><th>Taxi</th><td><input class="report-input" data-field="fuelTaxi"></td><th>EET</th><td><input class="report-input" data-field="eet"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">LMCs</div>
+            <table class="form-table">
+              <tr><th>Cabin</th><td><input class="report-input" data-field="lmcCabin"></td></tr>
+              <tr><th>Hold</th><td><input class="report-input" data-field="lmcHold"></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Loadsheet</div>
+            <table class="form-table">
+              <tr><th>Flight Finalised</th><td><div data-time="Flight Finalised"></div></td><th>LS Printed</th><td><div data-time="LS Printed"></div></td></tr>
+              <tr><th>LS in Flight Deck</th><td><div data-time="LS in Flight Deck"></div></td><th></th><td></td></tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Delay</div>
+            <table class="form-table">
+              <tr><th>Delay Code</th><th>Duration</th><th>Brief Reason</th></tr>
+              <tr><td><input class="report-input" data-field="delayCode1"></td><td><input class="report-input" data-field="delayDuration1"></td><td><input class="report-input" data-field="delayReason1"></td></tr>
+              <tr><td><input class="report-input" data-field="delayCode2"></td><td><input class="report-input" data-field="delayDuration2"></td><td><input class="report-input" data-field="delayReason2"></td></tr>
+              <tr><td><input class="report-input" data-field="delayCode3"></td><td><input class="report-input" data-field="delayDuration3"></td><td><input class="report-input" data-field="delayReason3"></td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes-area">
+        <div class="section-title">Notes / Delay Explanation</div>
+        <textarea class="report-input" data-field="notes"></textarea>
+      </div>
+    </div>
+
+    <p class="footer-note"><span id="timeModeNote">Displaying local times.</span> Data is saved in the browser on this device.</p>
+
+    <div class="plain-export">
+      <h2>Plain Text List</h2>
+      <textarea id="exportText" readonly></textarea>
+    </div>
+  </div>
+
+  <script>
+    const timeLabels = [
+      'STA','ALDT / ATA','CTOT','ASRT','ATD','ATOT',
+      'AIBT','First Pax Off','Last Pax Off','First Bag','Last Bag','First Cargo Off','Last Cargo Off','First Bag Tipped','Last Bag Tipped',
+      'Cleaning Start','Cleaning Finish','Catering Start','Catering Finish','Fuelling Start','Fuelling Finish','Steps Start','Steps Finish','Cargo/Mail Start','Cargo/Mail Finish',
+      'Loading Start','Loading Finished','Cabin Release','Coaching Start','Coaching Finish','Specials Start','Specials Finish','Boarding Start','Boarding Finish',
+      'Tug Connected','De-Icing Start','De-Icing Finish','Pax Doors Closed','AOBT','Flight Finalised','LS Printed','LS in Flight Deck',
+      'Pax Doors Open','Offload Start','Offload Finish','Cleaners On','Cleaners Off','Preboard','Boarding Clearance Given','Loadsheet Sent','Steps On','Steps Off','CGO Doors Closed'
+    ];
+
+    const stateKey = 'flight-dispatch-report-v1';
+    const settingsKey = 'flight-dispatch-report-settings-v1';
+    const fieldKey = 'flight-dispatch-report-fields-v1';
+    const disabledKey = 'flight-dispatch-report-disabled-cells-v1';
+    const collapsedKey = 'flight-dispatch-report-collapsed-rows-v1';
+
+    function blankState() { return timeLabels.map(label => ({ label, isoTime: null })); }
+    function getInitialState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(stateKey) || '{}');
+        return timeLabels.map(label => ({ label, isoTime: parsed[label] || null }));
+      } catch { return blankState(); }
+    }
+    function getInitialSettings() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(settingsKey) || '{}');
+        return { std: parsed.std || '', mgt: parsed.mgt ?? '', timeMode: parsed.timeMode === 'UTC' ? 'UTC' : 'LOCAL' };
+      } catch { return { std: '', mgt: '', timeMode: 'LOCAL' }; }
+    }
+    function getInitialFields() {
+      try { return JSON.parse(localStorage.getItem(fieldKey) || '{}'); } catch { return {}; }
+    }
+    function getInitialDisabledCells() {
+      try { return JSON.parse(localStorage.getItem(disabledKey) || '{}'); } catch { return {}; }
+    }
+    function getInitialCollapsedRows() {
+      try { return JSON.parse(localStorage.getItem(collapsedKey) || '{}'); } catch { return {}; }
+    }
+
+    let state = getInitialState();
+    let settings = getInitialSettings();
+    let fields = getInitialFields();
+    let disabledCells = getInitialDisabledCells();
+    let collapsedRows = getInitialCollapsedRows();
+
+    function saveState() { const data = {}; state.forEach(i => data[i.label] = i.isoTime); localStorage.setItem(stateKey, JSON.stringify(data)); }
+    function saveSettings() { localStorage.setItem(settingsKey, JSON.stringify(settings)); }
+    function saveFields() { localStorage.setItem(fieldKey, JSON.stringify(fields)); }
+    function saveDisabledCells() { localStorage.setItem(disabledKey, JSON.stringify(disabledCells)); }
+    function saveCollapsedRows() { localStorage.setItem(collapsedKey, JSON.stringify(collapsedRows)); }
+    function getSuffix() { return settings.timeMode === 'UTC' ? 'Z' : 'LT'; }
+    function formatClock(date) { return new Intl.DateTimeFormat([], { hour:'2-digit', minute:'2-digit', hour12:false, timeZone: settings.timeMode === 'UTC' ? 'UTC' : undefined }).format(date); }
+    function formatTime(isoString) { return isoString ? `${formatClock(new Date(isoString))} ${getSuffix()}` : '—'; }
+    function formatDurationMinutes(totalMinutes) { const sign = totalMinutes < 0 ? '-' : '+'; const abs = Math.abs(totalMinutes); const h = Math.floor(abs/60); const m = abs%60; return h ? `${sign}${h}h ${m}m` : `${sign}${m}m`; }
+    function formatElapsed(ms) { const s = Math.max(0, Math.floor(ms/1000)); const h = Math.floor(s/3600); const m = Math.floor((s%3600)/60); const sec = s%60; return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`; }
+    function getEventTime(label) { const item = state.find(i => i.label === label); return item && item.isoTime ? new Date(item.isoTime) : null; }
+    function getTargetDateFromHHMM(hhmm) { if(!hhmm || !hhmm.includes(':')) return null; const [h,m] = hhmm.split(':').map(Number); if(!Number.isFinite(h)||!Number.isFinite(m)) return null; const d = new Date(); d.setHours(h,m,0,0); return d; }
+    function etdForReport() {
+      const aibt = getEventTime('AIBT');
+      const mgt = Number(settings.mgt);
+      if (!aibt || !Number.isFinite(mgt) || mgt < 0) return '';
+      const etd = new Date(aibt.getTime() + mgt * 60000);
+      return `${formatClock(etd)} ${getSuffix()}`;
+    }
+    function stdForReport() {
+      const std = getTargetDateFromHHMM(settings.std);
+      return std ? `${formatClock(std)} ${getSuffix()}` : '';
+    }
+    function syncStdField() { fields.stdText = stdForReport(); fields.etdCalc = etdForReport(); }
+    function formatReportDate(date) {
+      const day = String(date.getDate()).padStart(2,'0');
+      const mon = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][date.getMonth()];
+      return `${day}${mon}${date.getFullYear()}`;
+    }
+    function setReportDate(date) { fields.date = formatReportDate(date); saveFields(); renderFields(); }
+    function openDatePicker() {
+      const picker = document.getElementById('datePicker');
+      if (!picker) return;
+      if (typeof picker.showPicker === 'function') picker.showPicker(); else { picker.focus(); picker.click(); }
+    }
+
+    function getOperationalTimes() {
+      const std = getTargetDateFromHHMM(settings.std);
+      const mgt = Number(settings.mgt);
+      const aibt = getEventTime('AIBT');
+      const aobt = getEventTime('AOBT');
+      let target = std;
+      let targetType = 'STD';
+      let raDelayMinutes = 0;
+      let availableTurnaroundMinutes = null;
+      let mgtShortfallMinutes = 0;
+      let outboundDelayMinutes = 0;
+
+      if (std && aibt && Number.isFinite(mgt) && mgt >= 0) {
+        const etd = new Date(aibt.getTime() + mgt * 60000);
+        target = etd;
+        targetType = 'ETD';
+        availableTurnaroundMinutes = Math.floor((std - aibt) / 60000);
+        mgtShortfallMinutes = Math.max(0, mgt - availableTurnaroundMinutes);
+      }
+
+      if (std && aobt && aobt > std) {
+        outboundDelayMinutes = Math.round((aobt - std) / 60000);
+      }
+
+      if (outboundDelayMinutes > 0 && mgtShortfallMinutes > 0) {
+        raDelayMinutes = Math.min(outboundDelayMinutes, mgtShortfallMinutes);
+      }
+
+      return { std, mgt, aibt, aobt, target, targetType, raDelayMinutes, availableTurnaroundMinutes, mgtShortfallMinutes, outboundDelayMinutes };
+    }
+
+    function indexFor(label) { return state.findIndex(i => i.label === label); }
+    function stampNow(label) { const i = indexFor(label); if (i < 0 || state[i].isoTime) return; state[i].isoTime = new Date().toISOString(); persistAndRender(); }
+    function adjustMinutes(label, minutes) { const i = indexFor(label); if (i < 0 || !state[i].isoTime) return; const d = new Date(state[i].isoTime); d.setMinutes(d.getMinutes() + minutes); state[i].isoTime = d.toISOString(); persistAndRender(); }
+    function resetTime(label) { const i = indexFor(label); if (i < 0) return; state[i].isoTime = null; persistAndRender(); }
+    function setManualTime(label, value) {
+      const i = indexFor(label);
+      if (i < 0 || !value) return;
+      const [hRaw, mRaw] = value.split(':');
+      const h = Number(hRaw);
+      const m = Number(mRaw);
+      if (!Number.isFinite(h) || !Number.isFinite(m) || h > 23 || m > 59) return;
+      const d = state[i].isoTime ? new Date(state[i].isoTime) : new Date();
+      if (settings.timeMode === 'UTC') d.setUTCHours(h, m, 0, 0); else d.setHours(h, m, 0, 0);
+      state[i].isoTime = d.toISOString();
+      persistAndRender();
+    }
+
+    function openManualClock(input) {
+      if (!input) return;
+      if (typeof input.showPicker === 'function') {
+        input.showPicker();
+      } else {
+        input.focus();
+        input.click();
+      }
+    }
+
+    function renderTimeControls() {
+      document.querySelectorAll('[data-time]').forEach(host => {
+        const label = host.dataset.time;
+        const item = state.find(i => i.label === label);
+        const hasTime = !!(item && item.isoTime);
+        const currentValue = hasTime ? formatClock(new Date(item.isoTime)) : '';
+        if (hasTime) {
+          host.innerHTML = `
+            <div class="timing-cell">
+              <div class="timing-readout" title="Click to set time manually">${formatTime(item.isoTime)}</div>
+              <input class="manual-time-input" type="time" value="${currentValue}" aria-label="Set ${label} time manually">
+              <div class="timing-controls">
+                <button type="button" class="small-btn plus-btn">+1</button>
+                <button type="button" class="small-btn minus-btn">-1</button>
+                <button type="button" class="small-btn manual-btn">Set</button>
+                <button type="button" class="small-btn reset-btn">Reset</button>
+              </div>
+            </div>`;
+          const readout = host.querySelector('.timing-readout');
+          const manualInput = host.querySelector('.manual-time-input');
+          const [plus, minus, manual, reset] = host.querySelectorAll('button');
+          readout.addEventListener('click', () => openManualClock(manualInput));
+          manualInput.addEventListener('change', () => setManualTime(label, manualInput.value));
+          plus.addEventListener('click', () => adjustMinutes(label, 1));
+          minus.addEventListener('click', () => adjustMinutes(label, -1));
+          manual.addEventListener('click', () => openManualClock(manualInput));
+          reset.addEventListener('click', () => resetTime(label));
+        } else {
+          host.innerHTML = `
+            <div class="timing-cell">
+              <input class="manual-time-input" type="time" value="" aria-label="Set ${label} time manually">
+              <div class="timing-controls">
+                <button type="button" class="stamp-btn">${label}</button>
+                <button type="button" class="small-btn manual-btn">Set</button>
+              </div>
+            </div>`;
+          const manualInput = host.querySelector('.manual-time-input');
+          const [stamp, manual] = host.querySelectorAll('button');
+          manualInput.addEventListener('change', () => setManualTime(label, manualInput.value));
+          stamp.addEventListener('click', () => stampNow(label));
+          manual.addEventListener('click', () => openManualClock(manualInput));
+        }
+      });
+    }
+
+    function renderFields() {
+      document.querySelectorAll('[data-field]').forEach(input => {
+        const key = input.dataset.field;
+        if (document.activeElement !== input) input.value = fields[key] || '';
+      });
+    }
+
+    function renderCountdown() {
+      const targetLine = document.getElementById('targetLine');
+      const countdownLine = document.getElementById('countdownLine');
+      const raLine = document.getElementById('raLine');
+      const postStdLine = document.getElementById('postStdLine');
+      const countdownBox = document.getElementById('countdownBox');
+      const { std, target, targetType, raDelayMinutes, aobt } = getOperationalTimes();
+      countdownBox.classList.toggle('warning', raDelayMinutes > 0);
+      countdownLine.classList.remove('countdown-alert'); postStdLine.classList.remove('countdown-alert');
+      if (!std || !target) { targetLine.textContent='Enter STD and MGT'; countdownLine.textContent='No countdown set'; raLine.textContent='RA delay: —'; postStdLine.textContent='Post-STD/ETD delay: —'; return; }
+      targetLine.textContent = `${targetType}: ${formatClock(target)} ${getSuffix()}`;
+      raLine.textContent = raDelayMinutes > 0 ? `RA delay: ${formatDurationMinutes(raDelayMinutes)} RA` : 'RA delay: —';
+      if (aobt) {
+        countdownLine.textContent = `AOBT recorded: ${formatClock(aobt)} ${getSuffix()}`;
+        if (aobt > target) { const extra = Math.floor((aobt - target)/60000); postStdLine.textContent = `Post-STD/ETD delay: ${formatDurationMinutes(extra)}`; postStdLine.classList.add('countdown-alert'); }
+        else postStdLine.textContent = 'Post-STD/ETD delay: +0m';
+        return;
+      }
+      const now = new Date();
+      if (target > now) { countdownLine.textContent = `Countdown: ${formatElapsed(target - now)}`; postStdLine.textContent = 'Post-STD/ETD delay: —'; }
+      else { countdownLine.textContent = `Over target by: ${formatElapsed(now - target)}`; countdownLine.classList.add('countdown-alert'); const extra = Math.floor((now - target)/60000); postStdLine.textContent = `Post-STD/ETD delay: ${formatDurationMinutes(extra)}`; postStdLine.classList.add('countdown-alert'); }
+    }
+
+    function syncRaDelayToDelaySection() {
+      const { raDelayMinutes } = getOperationalTimes();
+      const autoCode = fields.__autoRaDelayCode || '';
+      const autoDuration = fields.__autoRaDelayDuration || '';
+      const autoReason = fields.__autoRaDelayReason || '';
+      const canUseRow1 = (!fields.delayCode1 || fields.delayCode1 === autoCode) && (!fields.delayDuration1 || fields.delayDuration1 === autoDuration) && (!fields.delayReason1 || fields.delayReason1 === autoReason);
+      if (raDelayMinutes > 0 && canUseRow1) {
+        fields.delayCode1 = 'RA';
+        fields.delayDuration1 = String(raDelayMinutes);
+        fields.delayReason1 = 'L.I.A.C';
+        fields.__autoRaDelayCode = fields.delayCode1;
+        fields.__autoRaDelayDuration = fields.delayDuration1;
+        fields.__autoRaDelayReason = fields.delayReason1;
+      } else if (raDelayMinutes <= 0 && canUseRow1) {
+        fields.delayCode1 = '';
+        fields.delayDuration1 = '';
+        fields.delayReason1 = '';
+        fields.__autoRaDelayCode = '';
+        fields.__autoRaDelayDuration = '';
+        fields.__autoRaDelayReason = '';
+      }
+    }
+
+    function buildSummaryText() {
+      const { std, target, targetType, raDelayMinutes, aobt } = getOperationalTimes();
+      const lines = [];
+      if (fields.depFltNo) lines.push(`Flight: ${fields.depFltNo}`);
+      if (fields.aircraftReg) lines.push(`Reg: ${fields.aircraftReg}`);
+      if (std) lines.push(`STD: ${formatClock(std)} ${getSuffix()}`);
+      if (target) lines.push(`${targetType}: ${formatClock(target)} ${getSuffix()}`);
+      if (raDelayMinutes > 0) lines.push(`RA Delay: ${formatDurationMinutes(raDelayMinutes)} RA`);
+      if (target) { const ref = aobt || new Date(); if (ref > target) lines.push(`Post-STD/ETD Delay: ${formatDurationMinutes(Math.floor((ref - target)/60000))}`); }
+      if (lines.length) lines.push('');
+      timeLabels.forEach(label => { const item = state.find(i => i.label === label); if (item && item.isoTime) lines.push(`${label}: ${formatTime(item.isoTime)}`); });
+      return lines.join('\n');
+    }
+
+    function persistAndRender() { syncStdField(); syncRaDelayToDelaySection(); saveState(); saveSettings(); saveFields(); saveDisabledCells(); saveCollapsedRows(); renderTimeControls(); renderFields(); renderCountdown(); document.getElementById('exportText').value = buildSummaryText(); document.getElementById('timeModeNote').textContent = settings.timeMode === 'UTC' ? 'Displaying Zulu/UTC times.' : 'Displaying local times.'; applyDisabledCells(); addRowToggleButtons(); applyCollapsedRows(); }
+
+    document.addEventListener('input', e => {
+      if (e.target.matches('[data-field]')) { fields[e.target.dataset.field] = e.target.value; saveFields(); document.getElementById('exportText').value = buildSummaryText(); }
+    });
+
+    document.getElementById('stdInput').value = settings.std;
+    document.getElementById('mgtInput').value = settings.mgt;
+    document.getElementById('stdInput').addEventListener('input', e => { settings.std = e.target.value; persistAndRender(); });
+    document.getElementById('mgtInput').addEventListener('input', e => { settings.mgt = e.target.value; persistAndRender(); });
+    document.getElementById('timeModeToggle').checked = settings.timeMode === 'UTC';
+    document.getElementById('timeModeToggle').addEventListener('change', e => { settings.timeMode = e.target.checked ? 'UTC' : 'LOCAL'; persistAndRender(); });
+    document.getElementById('todayBtn').addEventListener('click', () => setReportDate(new Date()));
+    document.getElementById('dateDisplay').addEventListener('click', openDatePicker);
+    document.getElementById('datePicker').addEventListener('change', e => {
+      if (!e.target.value) return;
+      const [y,m,d] = e.target.value.split('-').map(Number);
+      setReportDate(new Date(y, m - 1, d));
+    });
+
+    function markBlankForPrint() {
+      document.querySelectorAll('.print-blank-cell').forEach(td => td.classList.remove('print-blank-cell'));
+      document.querySelectorAll('.form-table td').forEach(td => {
+        if (td.classList.contains('cell-disabled')) return;
+        const inputs = Array.from(td.querySelectorAll('input.report-input, textarea.report-input'));
+        const timeHost = td.querySelector('[data-time]');
+        const hasControlsOnly = td.querySelector('.timing-cell');
+        let blank = false;
+        if (inputs.length) blank = inputs.every(el => !String(el.value || '').trim());
+        else if (hasControlsOnly) blank = !td.querySelector('.timing-readout');
+        else blank = !String(td.textContent || '').trim();
+        if (blank) td.classList.add('print-blank-cell');
+      });
+    }
+    function clearBlankForPrint() { document.querySelectorAll('.print-blank-cell').forEach(td => td.classList.remove('print-blank-cell')); }
+    window.addEventListener('beforeprint', markBlankForPrint);
+    window.addEventListener('afterprint', clearBlankForPrint);
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => { if (confirm('Reset all recorded times and report text boxes?')) { state = blankState(); fields = {}; disabledCells = {}; collapsedRows = {}; persistAndRender(); } });
+    document.getElementById('copySummaryBtn').addEventListener('click', () => navigator.clipboard.writeText(buildSummaryText()).catch(() => alert('Copy failed. Copy from the text box below.')));
+    document.getElementById('pdfBtn').addEventListener('click', () => { markBlankForPrint(); window.print(); });
+
+
+    function rowCollapseId(row) {
+      const table = row.closest('table');
+      const section = row.closest('.section')?.querySelector('.section-title')?.textContent?.trim() || 'header';
+      const tableIndex = Array.from(document.querySelectorAll('table')).indexOf(table);
+      const rowIndex = Array.from(table.rows).indexOf(row);
+      const labelText = Array.from(row.cells).filter(c => c.tagName === 'TH').map(c => c.textContent.replace(/[▼▶]/g,'').trim()).join('|');
+      return `${section}|${tableIndex}|${rowIndex}|${labelText}`;
+    }
+
+    function addRowToggleButtons() {
+      document.querySelectorAll('.form-table tr').forEach(row => {
+        if (!row.querySelector('[data-time]')) return;
+        const firstTh = Array.from(row.cells).find(c => c.tagName === 'TH');
+        if (!firstTh || firstTh.querySelector('.row-toggle-btn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'row-toggle-btn';
+        btn.title = 'Hide/show this row';
+        btn.textContent = collapsedRows[rowCollapseId(row)] ? '▶' : '▼';
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = rowCollapseId(row);
+          collapsedRows[id] = !collapsedRows[id];
+          saveCollapsedRows();
+          applyCollapsedRows();
+        });
+        firstTh.appendChild(btn);
+      });
+    }
+
+    function applyCollapsedRows() {
+      document.querySelectorAll('.form-table tr').forEach(row => {
+        const btn = row.querySelector('.row-toggle-btn');
+        if (!btn) { row.classList.remove('row-collapsed'); return; }
+        const id = rowCollapseId(row);
+        const collapsed = !!collapsedRows[id];
+        row.classList.toggle('row-collapsed', collapsed);
+        btn.textContent = collapsed ? '▶' : '▼';
+      });
+    }
+
+    function cellDisableId(th) {
+      const table = th.closest('table');
+      const row = th.parentElement;
+      const section = th.closest('.section')?.querySelector('.section-title')?.textContent?.trim() || 'header';
+      const tableIndex = Array.from(document.querySelectorAll('table')).indexOf(table);
+      const rowIndex = Array.from(table.rows).indexOf(row);
+      const cellIndex = Array.from(row.cells).indexOf(th);
+      return `${section}|${tableIndex}|${rowIndex}|${cellIndex}|${th.textContent.replace(/[▼▶]/g,'').trim()}`;
+    }
+
+    function targetCellsForLabel(th) {
+      const cells = [];
+      let n = th.nextElementSibling;
+      while (n && n.tagName !== 'TH') { cells.push(n); n = n.nextElementSibling; }
+      return cells;
+    }
+
+    function applyDisabledCells() {
+      document.querySelectorAll('.form-table th').forEach(th => {
+        const id = cellDisableId(th);
+        const off = !!disabledCells[id];
+        targetCellsForLabel(th).forEach(td => {
+          td.classList.toggle('cell-disabled', off);
+          td.querySelectorAll('input, textarea, button').forEach(el => { el.disabled = off; });
+        });
+      });
+    }
+
+    document.addEventListener('dblclick', e => {
+      if (e.target.closest('.row-toggle-btn')) return;
+      const th = e.target.closest('.form-table th');
+      if (!th) return;
+      if (targetCellsForLabel(th).length === 0) return;
+      const id = cellDisableId(th);
+      disabledCells[id] = !disabledCells[id];
+      saveDisabledCells();
+      applyDisabledCells();
+    });
+
+    persistAndRender();
+    setInterval(renderCountdown, 1000);
+  </script>
+</body>
+</html>
